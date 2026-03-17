@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Run Timer">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230a0a0a'/%3E%3Ctext x='90' y='120' font-size='90' text-anchor='middle'%3E🏃%3C/text%3E%3C/svg%3E">
+<title>Run Timer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0a0a0a;color:#fff;min-height:100vh;display:flex;flex-direction:column;max-width:480px;margin:0 auto;overflow-x:hidden}
+.screen{display:none;flex-direction:column;flex:1;padding:0 16px 16px;min-height:100vh}
+.screen.active{display:flex}
+input,select,textarea,button{font-family:inherit}
+
+/* SHARED */
+.page-title{font-size:22px;font-weight:800;padding:28px 0 4px}
+.page-sub{font-size:13px;color:#666;margin-bottom:20px}
+.sec-label{font-size:11px;color:#555;text-transform:uppercase;letter-spacing:0.8px;margin:18px 0 8px}
+.pill-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.pill{padding:7px 14px;border-radius:20px;font-size:13px;font-weight:600;border:1.5px solid #333;background:none;color:#888;cursor:pointer}
+.pill.active{border-color:currentColor}
+.pill.run{color:#4CAF50}.pill.run.active{background:#1a2e1a}
+.pill.walk{color:#64B5F6}.pill.walk.active{background:#1a1e2e}
+.pill.rest{color:#FF9800}.pill.rest.active{background:#2e1e0a}
+.pill.warmup{color:#CE93D8}.pill.warmup.active{background:#201a2e}
+.pill.cooldown{color:#CE93D8}.pill.cooldown.active{background:#201a2e}
+.field-row{display:flex;gap:10px;align-items:flex-end;margin-bottom:10px}
+.field{display:flex;flex-direction:column;gap:5px;flex:1}
+.field label{font-size:11px;color:#666;text-transform:uppercase;letter-spacing:0.5px}
+.field input,.field select{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;color:#fff;font-size:15px;padding:10px 12px;width:100%;outline:none}
+.field input:focus,.field select:focus{border-color:#444}
+.field select option{background:#1a1a1a}
+.name-input{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;color:#fff;font-size:15px;padding:10px 12px;width:100%;outline:none;margin-bottom:10px}
+.name-input:focus{border-color:#444}
+
+/* BUILD SCREEN */
+.interval-builder{background:#1a1a1a;border-radius:16px;padding:16px;margin-bottom:12px}
+.builder-title{font-size:13px;font-weight:700;color:#aaa;margin-bottom:12px;text-transform:uppercase;letter-spacing:0.5px}
+.add-btn{width:100%;background:#1a1a1a;border:1.5px dashed #333;border-radius:12px;color:#666;font-size:14px;font-weight:600;padding:13px;cursor:pointer;margin-bottom:8px}
+.add-btn:active{background:#222}
+.iv-items{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.iv-item{background:#111;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:10px;border-left:3px solid #333}
+.iv-item.run{border-left-color:#4CAF50}
+.iv-item.walk{border-left-color:#64B5F6}
+.iv-item.rest{border-left-color:#FF9800}
+.iv-item.warmup,.iv-item.cooldown{border-left-color:#CE93D8}
+.iv-drag{color:#444;font-size:18px;cursor:grab;padding:0 2px;touch-action:none}
+.iv-info{flex:1}
+.iv-name-text{font-size:14px;font-weight:600}
+.iv-meta{font-size:12px;color:#666;margin-top:2px}
+.iv-del{background:none;border:none;color:#555;font-size:18px;cursor:pointer;padding:4px 6px;border-radius:6px}
+.iv-del:active{color:#f88;background:#2a1a1a}
+.repeats-row{display:flex;align-items:center;gap:12px;background:#1a1a1a;border-radius:12px;padding:14px 16px;margin-bottom:8px}
+.repeats-label{flex:1;font-size:14px;font-weight:600}
+.repeats-ctrl{display:flex;align-items:center;gap:12px}
+.rep-btn{width:34px;height:34px;border-radius:50%;background:#2a2a2a;border:none;color:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+.rep-val{font-size:18px;font-weight:700;min-width:24px;text-align:center}
+.bottom-actions{display:flex;gap:10px;margin-top:auto;padding-top:12px}
+.btn-sec{flex:1;background:#1a1a1a;border:1px solid #333;border-radius:14px;padding:15px;color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+.btn-pri{flex:2;background:#4CAF50;border:none;border-radius:14px;padding:15px;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+.btn-pri:disabled{background:#2a2a2a;color:#555}
+
+/* SAVED PLANS */
+.saved-card{background:#1a1a1a;border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:12px;cursor:pointer;border:2px solid transparent}
+.saved-card.selected{border-color:#4CAF50}
+.saved-card-info{flex:1}
+.saved-card-info h3{font-size:15px;font-weight:700}
+.saved-card-info p{font-size:12px;color:#666;margin-top:3px}
+.saved-card-del{background:none;border:none;color:#444;font-size:18px;cursor:pointer;padding:4px 8px}
+.saved-card-del:active{color:#f88}
+.empty-saved{text-align:center;color:#444;font-size:14px;padding:40px 0}
+.chip-row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.schip{font-size:10px;padding:3px 8px;border-radius:10px;font-weight:600}
+.schip-green{background:#1a2e1a;color:#4CAF50}
+.schip-blue{background:#1a1e2e;color:#64B5F6}
+.schip-orange{background:#2e1e0a;color:#FF9800}
+
+/* TIMER SCREEN */
+.timer-top{display:flex;justify-content:space-between;align-items:center;padding:16px 0}
+.wkt-lbl{font-size:13px;color:#555;font-weight:600}
+.end-btn{background:#1a1a1a;border:none;color:#888;border-radius:8px;padding:7px 14px;font-size:13px;cursor:pointer}
+.timer-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:20px}
+.round-lbl{font-size:11px;color:#555;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px}
+.phase-nm{font-size:28px;font-weight:800;margin-bottom:2px}
+.phase-nm.run{color:#4CAF50}
+.phase-nm.walk{color:#64B5F6}
+.phase-nm.rest{color:#FF9800}
+.phase-nm.warmup,.phase-nm.cooldown{color:#CE93D8}
+.big-clk{font-size:96px;font-weight:800;letter-spacing:-4px;line-height:1;font-variant-numeric:tabular-nums}
+.nxt-lbl{font-size:13px;color:#555;margin-top:8px;min-height:18px}
+.prog-wrap{width:100%;background:#1e1e1e;border-radius:4px;height:5px;margin:20px 0 8px}
+.prog-bar{height:5px;border-radius:4px;transition:width 0.9s linear}
+.overall-prog{width:100%;background:#161616;border-radius:4px;height:3px;margin-bottom:16px}
+.overall-bar{height:3px;border-radius:4px;background:#333;transition:width 1s linear}
+.ctrls{display:flex;align-items:center;gap:18px}
+.c-btn{border:none;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.c-sm{width:58px;height:58px;background:#1a1a1a;color:#ccc;font-size:20px}
+.c-lg{width:74px;height:74px;background:#fff;color:#000;font-size:26px}
+.c-add{width:58px;height:58px;background:#1a1a1a;color:#ccc;font-size:13px;font-weight:700}
+.elapsed-lbl{font-size:12px;color:#444;margin-top:16px}
+
+/* HISTORY */
+.hist-top{display:flex;justify-content:space-between;align-items:center;padding:28px 0 14px}
+.hist-top h2{font-size:22px;font-weight:800}
+.clr-btn{background:none;border:none;color:#555;font-size:13px;cursor:pointer}
+.h-item{background:#1a1a1a;border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.h-date{font-size:11px;color:#555;margin-bottom:4px}
+.h-title{font-size:15px;font-weight:700;margin-bottom:6px}
+.h-row{display:flex;gap:16px}
+.h-stat{font-size:12px;color:#666}
+.h-stat b{color:#bbb;font-weight:600}
+.empty{text-align:center;color:#444;font-size:14px;padding:60px 0}
+
+/* NAV */
+.nav{display:flex;background:#111;border-top:1px solid #1e1e1e;padding:10px 0 24px;flex-shrink:0}
+.nb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;color:#555;font-size:10px;cursor:pointer;padding:4px 0}
+.nb.active{color:#4CAF50}
+.ni{font-size:20px;line-height:1}
+
+/* MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.7);display:flex;align-items:flex-end;z-index:100}
+.modal-bg.hidden{display:none}
+.modal{background:#111;border-radius:20px 20px 0 0;padding:20px 16px 36px;width:100%;max-width:480px;margin:0 auto}
+.modal h3{font-size:17px;font-weight:700;margin-bottom:16px}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+</style>
+</head>
+<body>
+
+<!-- BUILD SCREEN -->
+<div class="screen active" id="screen-build">
+  <div class="page-title">Build Workout</div>
+  <div class="page-sub">Create and save your custom plan</div>
+  <div class="sec-label">Plan name</div>
+  <input class="name-input" id="planName" type="text" placeholder="e.g. My 5K Plan" maxlength="40">
+  <div class="interval-builder">
+    <div class="builder-title">Intervals</div>
+    <div class="iv-items" id="ivItems"></div>
+    <button class="add-btn" onclick="openAddModal()">＋ Add interval</button>
+  </div>
+  <div class="sec-label">Repeat whole workout</div>
+  <div class="repeats-row">
+    <div class="repeats-label">Rounds</div>
+    <div class="repeats-ctrl">
+      <button class="rep-btn" onclick="changeRounds(-1)">−</button>
+      <div class="rep-val" id="roundsVal">1</div>
+      <button class="rep-btn" onclick="changeRounds(1)">＋</button>
+    </div>
+  </div>
+  <div class="bottom-actions">
+    <button class="btn-sec" onclick="showScreen('saved')">My Plans</button>
+    <button class="btn-pri" id="startBuildBtn" onclick="startFromBuild()" disabled>Start</button>
+  </div>
+</div>
+
+<!-- SAVED PLANS SCREEN -->
+<div class="screen" id="screen-saved">
+  <div class="page-title">My Plans</div>
+  <div class="page-sub">Tap a plan to load it</div>
+  <div id="savedList"></div>
+  <div class="bottom-actions" style="margin-top:auto;padding-top:12px">
+    <button class="btn-sec" onclick="showScreen('build')">← Back</button>
+    <button class="btn-pri" id="savedStartBtn" onclick="startFromSaved()" disabled>Start Selected</button>
+  </div>
+</div>
+
+<!-- TIMER SCREEN -->
+<div class="screen" id="screen-timer">
+  <div class="timer-top">
+    <div class="wkt-lbl" id="wktLbl"></div>
+    <button class="end-btn" onclick="confirmStop()">End</button>
+  </div>
+  <div class="timer-body">
+    <div class="round-lbl" id="roundLbl"></div>
+    <div class="phase-nm" id="phaseNm"></div>
+    <div class="big-clk" id="bigClk">00:00</div>
+    <div class="nxt-lbl" id="nxtLbl"></div>
+    <div class="prog-wrap"><div class="prog-bar" id="progBar"></div></div>
+    <div class="overall-prog"><div class="overall-bar" id="overallBar"></div></div>
+    <div class="ctrls">
+      <button class="c-btn c-sm" onclick="skipInterval()">⏭</button>
+      <button class="c-btn c-lg" id="pauseBtn" onclick="togglePause()">⏸</button>
+      <button class="c-btn c-add" onclick="addTime(30)">+30s</button>
+    </div>
+    <div class="elapsed-lbl" id="elapsedLbl"></div>
+  </div>
+</div>
+
+<!-- HISTORY SCREEN -->
+<div class="screen" id="screen-history">
+  <div class="hist-top">
+    <h2>History</h2>
+    <button class="clr-btn" onclick="clearHistory()">Clear all</button>
+  </div>
+  <div id="histItems"></div>
+</div>
+
+<!-- NAV -->
+<div class="nav" id="bottomNav">
+  <button class="nb active" id="nav-build" onclick="showScreen('build')"><span class="ni">⚙️</span>Build</button>
+  <button class="nb" id="nav-saved" onclick="showScreen('saved')"><span class="ni">📁</span>Saved</button>
+  <button class="nb" id="nav-history" onclick="showScreen('history')"><span class="ni">📋</span>History</button>
+</div>
+
+<!-- ADD INTERVAL MODAL -->
+<div class="modal-bg hidden" id="addModal">
+  <div class="modal">
+    <h3 id="modalTitle">Add interval</h3>
+    <div class="sec-label">Type</div>
+    <div class="pill-row" id="typePills">
+      <button class="pill warmup" onclick="setType('warmup')">Warm Up</button>
+      <button class="pill run" onclick="setType('run')">Run</button>
+      <button class="pill walk" onclick="setType('walk')">Walk</button>
+      <button class="pill rest" onclick="setType('rest')">Rest</button>
+      <button class="pill cooldown" onclick="setType('cooldown')">Cool Down</button>
+    </div>
+    <div class="sec-label" style="margin-top:14px">Duration</div>
+    <div class="field-row">
+      <div class="field">
+        <label>Minutes</label>
+        <input type="number" id="durMin" min="0" max="60" value="1" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label>Seconds</label>
+        <input type="number" id="durSec" min="0" max="59" value="0" inputmode="numeric">
+      </div>
+    </div>
+    <div class="sec-label">Label (optional)</div>
+    <input class="name-input" id="ivLabel" type="text" placeholder="e.g. Sprint, Jog, Rest..." maxlength="30">
+    <div class="modal-actions">
+      <button class="btn-sec" onclick="closeModal()">Cancel</button>
+      <button class="btn-pri" onclick="saveInterval()">Add</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let intervals=[],rounds=1,editIdx=-1,modalType='run',activePlan=null,selectedSavedId=null;
+let currentIvIdx=0,currentRound=1,timeLeft=0,totalDur=0;
+let timerInt=null,elapsedInt=null,isPaused=false,startTime=null;
+let totalWorkoutSecs=0,elapsedWorkoutSecs=0;
+let savedPlans=JSON.parse(localStorage.getItem('crt_plans')||'[]');
+let history=JSON.parse(localStorage.getItem('crt_hist')||'[]');
+
+const typeNames={warmup:'Warm Up',run:'Run',walk:'Walk',rest:'Rest',cooldown:'Cool Down'};
+const typeColors={run:'#4CAF50',walk:'#64B5F6',rest:'#FF9800',warmup:'#CE93D8',cooldown:'#CE93D8'};
+
+function openAddModal(idx=-1){
+  editIdx=idx;
+  if(idx>=0){
+    const iv=intervals[idx];
+    modalType=iv.type;
+    document.getElementById('durMin').value=Math.floor(iv.duration/60);
+    document.getElementById('durSec').value=iv.duration%60;
+    document.getElementById('ivLabel').value=iv.label||'';
+    document.getElementById('modalTitle').textContent='Edit interval';
+  } else {
+    modalType='run';
+    document.getElementById('durMin').value=1;
+    document.getElementById('durSec').value=0;
+    document.getElementById('ivLabel').value='';
+    document.getElementById('modalTitle').textContent='Add interval';
+  }
+  refreshTypePills();
+  document.getElementById('addModal').classList.remove('hidden');
+}
+
+function closeModal(){document.getElementById('addModal').classList.add('hidden');}
+function setType(t){modalType=t;refreshTypePills();}
+function refreshTypePills(){
+  document.querySelectorAll('#typePills .pill').forEach(p=>{
+    p.classList.toggle('active',p.classList.contains(modalType));
+  });
+}
+
+function saveInterval(){
+  const m=parseInt(document.getElementById('durMin').value)||0;
+  const s=parseInt(document.getElementById('durSec').value)||0;
+  const dur=m*60+s;
+  if(dur<=0){alert('Please set a duration greater than 0.');return;}
+  const label=document.getElementById('ivLabel').value.trim()||typeNames[modalType];
+  const iv={type:modalType,duration:dur,label};
+  if(editIdx>=0)intervals[editIdx]=iv;
+  else intervals.push(iv);
+  closeModal();renderIntervals();updateStartBtn();
+}
+
+function renderIntervals(){
+  const el=document.getElementById('ivItems');
+  if(!intervals.length){el.innerHTML='<div style="color:#444;font-size:13px;text-align:center;padding:12px 0">No intervals yet — add one below</div>';return;}
+  el.innerHTML=intervals.map((iv,i)=>`
+    <div class="iv-item ${iv.type}" draggable="true" data-i="${i}">
+      <span class="iv-drag">☰</span>
+      <div class="iv-info" onclick="openAddModal(${i})">
+        <div class="iv-name-text">${iv.label}</div>
+        <div class="iv-meta">${fmtDur(iv.duration)} · ${typeNames[iv.type]}</div>
+      </div>
+      <button class="iv-del" onclick="deleteIv(${i})">✕</button>
+    </div>`).join('');
+  el.querySelectorAll('[draggable]').forEach(row=>{
+    row.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',row.dataset.i));
+    row.addEventListener('dragover',e=>e.preventDefault());
+    row.addEventListener('drop',e=>{
+      e.preventDefault();
+      const from=parseInt(e.dataTransfer.getData('text/plain'));
+      const to=parseInt(row.dataset.i);
+      if(from!==to){const tmp=intervals.splice(from,1)[0];intervals.splice(to,0,tmp);renderIntervals();}
+    });
+  });
+}
+
+function deleteIv(i){intervals.splice(i,1);renderIntervals();updateStartBtn();}
+function updateStartBtn(){document.getElementById('startBuildBtn').disabled=intervals.length===0;}
+function changeRounds(d){rounds=Math.max(1,Math.min(20,rounds+d));document.getElementById('roundsVal').textContent=rounds;}
+
+function savePlan(){
+  const name=document.getElementById('planName').value.trim()||'My Plan';
+  const plan={id:Date.now(),name,intervals:JSON.parse(JSON.stringify(intervals)),rounds};
+  savedPlans.unshift(plan);
+  localStorage.setItem('crt_plans',JSON.stringify(savedPlans));
+  return plan;
+}
+
+function renderSaved(){
+  const el=document.getElementById('savedList');
+  if(!savedPlans.length){el.innerHTML='<div class="empty-saved">No saved plans yet.<br>Build one and save it!</div>';return;}
+  el.innerHTML=savedPlans.map(p=>{
+    const total=p.intervals.reduce((s,i)=>s+i.duration,0)*p.rounds;
+    const runSecs=p.intervals.filter(i=>i.type==='run').reduce((s,i)=>s+i.duration,0)*p.rounds;
+    return `<div class="saved-card ${selectedSavedId===p.id?'selected':''}" onclick="selectSaved(${p.id})">
+      <div class="saved-card-info">
+        <h3>${p.name}</h3>
+        <p>${p.intervals.length} intervals · ${p.rounds>1?p.rounds+' rounds · ':''}${Math.round(total/60)} min total</p>
+        <div class="chip-row">
+          <span class="schip schip-blue">${p.intervals.length} intervals</span>
+          ${p.rounds>1?`<span class="schip schip-orange">×${p.rounds} rounds</span>`:''}
+          <span class="schip schip-green">${Math.round(runSecs/60)} min run</span>
+        </div>
+      </div>
+      <button class="saved-card-del" onclick="event.stopPropagation();deleteSaved(${p.id})">🗑</button>
+    </div>`;
+  }).join('');
+}
+
+function selectSaved(id){
+  selectedSavedId=id;
+  document.getElementById('savedStartBtn').disabled=false;
+  renderSaved();
+}
+
+function deleteSaved(id){
+  if(!confirm('Delete this plan?'))return;
+  savedPlans=savedPlans.filter(p=>p.id!==id);
+  localStorage.setItem('crt_plans',JSON.stringify(savedPlans));
+  if(selectedSavedId===id){selectedSavedId=null;document.getElementById('savedStartBtn').disabled=true;}
+  renderSaved();
+}
+
+function startFromBuild(){
+  if(!intervals.length)return;
+  activePlan=savePlan();
+  launchTimer();
+}
+
+function startFromSaved(){
+  const plan=savedPlans.find(p=>p.id===selectedSavedId);
+  if(!plan)return;
+  activePlan=plan;
+  launchTimer();
+}
+
+function launchTimer(){
+  currentIvIdx=0;currentRound=1;isPaused=false;startTime=Date.now();
+  totalWorkoutSecs=activePlan.intervals.reduce((s,i)=>s+i.duration,0)*activePlan.rounds;
+  elapsedWorkoutSecs=0;
+  document.getElementById('wktLbl').textContent=activePlan.name;
+  showScreen('timer');
+  nextInterval();
+  elapsedInt=setInterval(()=>{
+    if(!isPaused){
+      elapsedWorkoutSecs++;
+      const pct=totalWorkoutSecs>0?Math.min(100,(elapsedWorkoutSecs/totalWorkoutSecs)*100):0;
+      document.getElementById('overallBar').style.width=pct+'%';
+    }
+    const s=Math.floor((Date.now()-startTime)/1000);
+    document.getElementById('elapsedLbl').textContent='Elapsed: '+fmtTime(s);
+  },1000);
+}
+
+function nextInterval(){
+  const ivs=activePlan.intervals;
+  if(currentIvIdx>=ivs.length){
+    if(currentRound<activePlan.rounds){currentRound++;currentIvIdx=0;}
+    else{finishWorkout();return;}
+  }
+  const iv=ivs[currentIvIdx];
+  timeLeft=iv.duration;totalDur=iv.duration;
+  updateTimerUI();
+  clearInterval(timerInt);
+  timerInt=setInterval(tick,1000);
+  vibe([100]);say(iv.label);
+}
+
+function tick(){
+  if(isPaused)return;
+  timeLeft--;updateTimerUI();
+  if(timeLeft<=3&&timeLeft>0)vibe([40]);
+  if(timeLeft<=0){clearInterval(timerInt);currentIvIdx++;setTimeout(nextInterval,300);}
+}
+
+function updateTimerUI(){
+  const ivs=activePlan.intervals;
+  const iv=ivs[currentIvIdx];
+  if(!iv)return;
+  const pn=document.getElementById('phaseNm');
+  pn.textContent=iv.label;pn.className='phase-nm '+iv.type;
+  document.getElementById('bigClk').textContent=fmtTime(timeLeft);
+  const roundTxt=activePlan.rounds>1?`Round ${currentRound} of ${activePlan.rounds} · `:'';
+  document.getElementById('roundLbl').textContent=roundTxt+`Interval ${currentIvIdx+1} of ${ivs.length}`;
+  let nxtIv=ivs[currentIvIdx+1];
+  if(!nxtIv&&currentRound<activePlan.rounds)nxtIv=ivs[0];
+  document.getElementById('nxtLbl').textContent=nxtIv?`Next: ${nxtIv.label} · ${fmtDur(nxtIv.duration)}`:'🎉 Last interval!';
+  const pct=totalDur>0?(timeLeft/totalDur)*100:0;
+  const bar=document.getElementById('progBar');
+  bar.style.width=pct+'%';
+  bar.style.background=typeColors[iv.type]||'#4CAF50';
+}
+
+function togglePause(){isPaused=!isPaused;document.getElementById('pauseBtn').textContent=isPaused?'▶':'⏸';}
+function skipInterval(){clearInterval(timerInt);currentIvIdx++;nextInterval();}
+function addTime(s){timeLeft+=s;totalDur+=s;updateTimerUI();}
+function confirmStop(){if(confirm('End workout?'))finishWorkout();}
+
+function finishWorkout(){
+  clearInterval(timerInt);clearInterval(elapsedInt);
+  vibe([200,100,200,100,400]);
+  const dur=startTime?Math.floor((Date.now()-startTime)/1000):0;
+  history.unshift({date:new Date().toISOString(),title:activePlan.name,duration:dur,intervals:activePlan.intervals.length,rounds:activePlan.rounds});
+  localStorage.setItem('crt_hist',JSON.stringify(history.slice(0,50)));
+  alert('Workout complete! 🎉\n'+fmtTime(dur)+' total');
+  showScreen('history');
+}
+
+function renderHistory(){
+  const el=document.getElementById('histItems');
+  if(!history.length){el.innerHTML='<div class="empty">No workouts yet.</div>';return;}
+  el.innerHTML=history.map(w=>{
+    const d=new Date(w.date);
+    const ds=d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    return `<div class="h-item">
+      <div class="h-date">${ds}</div>
+      <div class="h-title">${w.title}</div>
+      <div class="h-row">
+        <div class="h-stat">Duration <b>${fmtTime(w.duration)}</b></div>
+        <div class="h-stat">Intervals <b>${w.intervals}</b></div>
+        ${w.rounds>1?`<div class="h-stat">Rounds <b>${w.rounds}</b></div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function clearHistory(){
+  if(confirm('Clear all history?')){history=[];localStorage.removeItem('crt_hist');renderHistory();}
+}
+
+function showScreen(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('active'));
+  const nb=document.getElementById('nav-'+name);
+  if(nb)nb.classList.add('active');
+  document.getElementById('bottomNav').style.display=name==='timer'?'none':'flex';
+  if(name==='history')renderHistory();
+  if(name==='saved')renderSaved();
+}
+
+function fmtTime(s){return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}
+function fmtDur(s){const m=Math.floor(s/60),r=s%60;return m>0?(r>0?`${m}m ${r}s`:`${m}m`):`${r}s`;}
+function vibe(p){try{if(navigator.vibrate)navigator.vibrate(p);}catch(e){}}
+function say(t){try{if('speechSynthesis'in window){const u=new SpeechSynthesisUtterance(t);u.volume=0.9;u.rate=0.95;speechSynthesis.cancel();speechSynthesis.speak(u);}}catch(e){}}
+
+renderIntervals();
+</script>
+</body>
+</html>
